@@ -143,6 +143,7 @@ const runtime = {
   keys: new Set(),
   lastKeypress: Date.now(),
   button: null,
+  toolbarTimer: null,
 
   // Controls all event listeners
   get controller() {
@@ -197,19 +198,22 @@ module.exports = class FullscreenToggle {
   // Restore the default UI when the plugin is disabled
   stop = () => {
     // Unsubscribe listeners
-    runtime.controller.abort();
+    runtime._controller?.abort();
+    clearTimeout(runtime.toolbarTimer);
+    runtime.toolbarTimer = null;
+    runtime.keys.clear();
 
     // Exit fullscreen
-    document.exitFullscreen();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 
-    // Update/remove fullscreen styling
-    this.updateFullscreenStyling();
+    runtime.api.DOM.removeStyle(runtime.meta.name);
 
     // Remove root styling
     runtime.api.DOM.removeStyle(`${runtime.meta.name}-root`);
 
     // Terminate the plugin
-    runtime.button.remove();
+    runtime.button?.remove();
+    runtime.button = null;
     runtime.api.Logger.info('Disabled');
   };
 
@@ -233,9 +237,10 @@ module.exports = class FullscreenToggle {
 
   // Create a functional toolbar button
   createToolbarButton = () => {
+    clearTimeout(runtime.toolbarTimer);
     // If toolbar doesn't exist, wait
     if (!document.querySelector(`.${modules.icons?.toolbar}`)) {
-      setTimeout(() => this.createToolbarButton(), 250);
+      runtime.toolbarTimer = setTimeout(() => this.createToolbarButton(), 250);
       return;
     }
 
